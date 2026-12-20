@@ -1,0 +1,15 @@
+{
+  "name": "leetcode-sync",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Extensão do Chrome que envia soluções Accepted do LeetCode para o GitHub.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/shared.test.mjs tests/sync.test.mjs tests/content.test.mjs",
+    "test:live": "node --test tests/live-github.test.mjs",
+    "validate": "node scripts/validate.mjs",
+    "icons": "node scripts/make-icons.mjs",
+    "package": "node scripts/validate.mjs && powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package.ps1"
+  },
+  "engines": { "node": ">=20" }
+}

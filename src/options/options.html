@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <title>LeetCode Sync · Configurações</title>
+  <link rel="stylesheet" href="../ui/theme.css">
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="head">
+      <img src="../../icons/icon128.png" alt="" width="44" height="44">
+      <div>
+        <h1>LeetCode Sync</h1>
+        <p class="muted">Configurações do GitHub e da sincronização</p>
+      </div>
+      <div id="conn" class="pill k-neutral"><span class="dot"></span><span id="connText">—</span></div>
+    </header>
+
+    <form id="form" autocomplete="off" novalidate>
+      <section class="card">
+        <h2>1. Repositório</h2>
+        <div class="grid">
+          <label>Usuário do GitHub
+            <input id="owner" name="owner" placeholder="seu-usuario" spellcheck="false" required>
+          </label>
+          <label>Nome do repositório
+            <input id="repo" name="repo" placeholder="leetcode-solutions" spellcheck="false" required>
+          </label>
+          <label>Branch de destino
+            <input id="branch" name="branch" placeholder="main" spellcheck="false">
+          </label>
+          <label>Diretório raiz (opcional)
+            <input id="rootDir" name="rootDir" placeholder="vazio = raiz do repositório" spellcheck="false">
+          </label>
+        </div>
+        <p class="hint">Exemplo de arquivo gerado: <code id="example">Python/0001-two-sum.py</code></p>
+      </section>
+
+      <section class="card">
+        <h2>2. Token de acesso (Fine-grained)</h2>
+        <div class="token-state">
+          <span id="tokenDot" class="dot"></span>
+          <span id="tokenState">Nenhum token salvo</span>
+        </div>
+        <label>Novo token
+          <input id="token" type="password" placeholder="github_pat_…" autocomplete="new-password" spellcheck="false">
+        </label>
+        <p class="hint">
+          O token é salvo apenas neste navegador (<code>chrome.storage.local</code>) e só é enviado para
+          <code>api.github.com</code>. Ele nunca é exibido de volta. Deixe o campo vazio para manter o token atual.
+        </p>
+        <details class="guide">
+          <summary>Como criar um token seguro (passo a passo)</summary>
+          <ol>
+            <li>Abra <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">GitHub → Settings → Developer settings → Fine-grained tokens → Generate new token</a>.</li>
+            <li><b>Token name:</b> <code>LeetCode Sync</code>. <b>Expiration:</b> 90 dias (ou menos).</li>
+            <li><b>Resource owner:</b> sua conta pessoal (não uma organização).</li>
+            <li><b>Repository access:</b> <i>Only select repositories</i> → selecione apenas o repositório de soluções.</li>
+            <li><b>Repository permissions:</b> <code>Contents: Read and write</code>. <code>Metadata: Read-only</code> é adicionado automaticamente.</li>
+            <li>Não marque nenhuma outra permissão (nem de conta). Clique em <b>Generate token</b>, copie e cole acima.</li>
+          </ol>
+        </details>
+        <div class="warn-box">
+          <b>Importante:</b> <code>chrome.storage.local</code> não é criptografado. Ele fica isolado dos sites,
+          mas quem tiver acesso ao seu perfil do Chrome, ao seu computador ou a código malicioso com privilégios no
+          navegador pode conseguir lê-lo. Por isso use um token restrito a um único repositório, com validade curta, e
+          revogue-o no GitHub se suspeitar de algo.
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>3. Sincronização</h2>
+        <div class="toggles">
+          <label class="toggle"><span><b>Sincronização automática</b><small>Envia ao receber Accepted.</small></span>
+            <span class="switch"><input type="checkbox" id="autoSync"><span></span></span></label>
+          <label class="toggle"><span><b>Sobrescrever arquivos existentes</b><small>Se desativado, uma solução já existente no repositório não é alterada.</small></span>
+            <span class="switch"><input type="checkbox" id="overwrite"><span></span></span></label>
+          <label class="toggle"><span><b>Criar README.md nas pastas</b><small>Criado uma única vez por pasta, apenas se não existir.</small></span>
+            <span class="switch"><input type="checkbox" id="createReadmes"><span></span></span></label>
+        </div>
+        <label>Linguagem padrão (exibição quando a página não informa)
+          <select id="defaultLanguage"></select>
+        </label>
+      </section>
+
+      <section class="card">
+        <h2>4. Pastas por linguagem</h2>
+        <p class="hint">Por padrão, a pasta é o nome da linguagem. Preencha apenas o que quiser mudar.</p>
+        <div id="folders" class="folders"></div>
+      </section>
+
+      <div id="msg" class="msg" role="status" aria-live="polite"></div>
+
+      <div class="bar">
+        <button type="submit" class="btn primary">Salvar</button>
+        <button type="button" id="test" class="btn">Testar conexão</button>
+        <span class="spacer"></span>
+        <button type="button" id="removeToken" class="btn danger">Desconectar (apagar token)</button>
+        <button type="button" id="clearAll" class="btn danger">Apagar todos os dados</button>
+      </div>
+    </form>
+  </div>
+  <script type="module" src="options.js"></script>
+</body>
+</html>
