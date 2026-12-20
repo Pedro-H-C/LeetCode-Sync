@@ -1,100 +1,110 @@
 # LeetCode Sync
 
-Extensão para Google Chrome (Manifest V3) que envia **automaticamente** para um repositório
-seu no GitHub cada solução que recebe **Accepted** no [leetcode.com](https://leetcode.com/).
+A Chrome extension (Manifest V3) that **automatically** commits every solution that gets
+**Accepted** on [leetcode.com](https://leetcode.com/) to a GitHub repository of your choice.
 
-- Sem servidor próprio, sem backend, sem VS Code: tudo acontece no seu navegador.
-- Envia **exatamente** o código que recebeu Accepted (veja [Como a captura funciona](#como-a-captura-funciona)).
-- Organiza os arquivos por linguagem: `Python/0001-two-sum.py`, `JavaScript/0217-contains-duplicate.js`…
-- Usa um **Fine-grained Personal Access Token** restrito a **um único repositório**.
+- **No backend, no server, no VS Code:** everything runs locally in your browser.
+- **Exact code:** it pushes **exactly** the code that was Accepted (see [How capture works](#how-capture-works)).
+- **Organized by language:** `Python/0001-two-sum.py`, `JavaScript/0217-contains-duplicate.js`…
+- **Least privilege:** it uses a **Fine-grained Personal Access Token** scoped to **a single repository**.
+- **Reliable:** persistent queue, automatic retries with backoff, duplicate detection, and recovery if Chrome closes mid-sync.
 
----
+> **About the commit history:** this project was built and used on another computer.
+> I'm only publishing it now so it's backed up, which is why the whole thing arrives
+> in a single commit. It's already complete and working, not a work in progress.
 
-## Sumário
-
-1. [Instalação (Developer Mode → Load unpacked)](#1-instalação)
-2. [Criar o repositório no GitHub](#2-criar-o-repositório-no-github)
-3. [Criar o Fine-grained Personal Access Token](#3-criar-o-fine-grained-personal-access-token)
-4. [Configurar a extensão](#4-configurar-a-extensão)
-5. [Uso no dia a dia](#5-uso-no-dia-a-dia)
-6. [Atualizar a extensão](#6-atualizar-a-extensão)
-7. [Segurança](#7-segurança)
-8. [Como a captura funciona](#como-a-captura-funciona)
-9. [Confiabilidade (fila, retentativas, duplicidade)](#confiabilidade)
-10. [Estrutura do projeto](#estrutura-do-projeto)
-11. [Testes](#testes)
-12. [Solução de problemas](#solução-de-problemas)
+> **Note on language:** the extension's interface (popup, settings page and on-page messages)
+> is in Brazilian Portuguese. This README shows each label as it appears in the extension,
+> followed by its English meaning.
 
 ---
 
-## 1. Instalação
+## Contents
 
-1. Extraia o arquivo `leetcode-sync.zip` numa pasta **permanente** (ex.: `Documentos\leetcode-sync`).
-   O Chrome carrega a extensão a partir dessa pasta; se ela for apagada, a extensão para de funcionar.
-2. Abra `chrome://extensions` no Chrome.
-3. Ative **Modo do desenvolvedor** (*Developer mode*), no canto superior direito.
-4. Clique em **Carregar sem compactação** (*Load unpacked*).
-5. Selecione a pasta `leetcode-sync` (a que contém o arquivo `manifest.json`).
-6. A extensão aparece na lista e a página de configurações abre sozinha.
-7. (Opcional) Clique no ícone de quebra-cabeça da barra do Chrome e **fixe** o LeetCode Sync.
+1. [Installation (Developer mode → Load unpacked)](#1-installation)
+2. [Create the GitHub repository](#2-create-the-github-repository)
+3. [Create the Fine-grained Personal Access Token](#3-create-the-fine-grained-personal-access-token)
+4. [Configure the extension](#4-configure-the-extension)
+5. [Day-to-day use](#5-day-to-day-use)
+6. [Updating the extension](#6-updating-the-extension)
+7. [Security](#7-security)
+8. [How capture works](#how-capture-works)
+9. [Reliability (queue, retries, duplicates)](#reliability)
+10. [Project structure](#project-structure)
+11. [Tests](#tests)
+12. [Troubleshooting](#troubleshooting)
 
-Requisito: Chrome 111 ou mais recente.
+---
 
-## 2. Criar o repositório no GitHub
+## 1. Installation
 
-1. Acesse <https://github.com/new>.
-2. Nome sugerido: `leetcode-solutions`.
-3. Escolha **Private** se não quiser que as soluções fiquem públicas.
-4. Pode marcar **Add a README file** (recomendado). Repositórios vazios também funcionam:
-   o primeiro envio cria a branch padrão.
+1. Clone this repository or download it as a ZIP (**Code → Download ZIP**) and extract it to a
+   **permanent** folder (e.g. `Documents\leetcode-sync`).
+   Chrome loads the extension from that folder; if the folder is deleted, the extension stops working.
+2. Open `chrome://extensions` in Chrome.
+3. Turn on **Developer mode** in the top-right corner.
+4. Click **Load unpacked**.
+5. Select the `leetcode-sync` folder (the one that contains `manifest.json`).
+6. The extension shows up in the list and its settings page opens automatically.
+7. (Optional) Click the puzzle-piece icon in the Chrome toolbar and **pin** LeetCode Sync.
 
-## 3. Criar o Fine-grained Personal Access Token
+Requirement: Chrome 111 or newer.
 
-> O token é criado **por você**, no GitHub, e colado **somente** na página de configurações da
-> extensão. Nunca compartilhe o token com ninguém, nem cole em chats ou issues.
+## 2. Create the GitHub repository
 
-1. Abra <https://github.com/settings/personal-access-tokens/new>
-   (GitHub → foto do perfil → **Settings** → **Developer settings** → **Personal access tokens** →
+1. Go to <https://github.com/new>.
+2. Suggested name: `leetcode-solutions`.
+3. Choose **Private** if you don't want your solutions to be public.
+4. You can tick **Add a README file** (recommended). Empty repositories work too:
+   the first sync creates the default branch.
+
+## 3. Create the Fine-grained Personal Access Token
+
+> The token is created **by you**, on GitHub, and pasted **only** into the extension's settings
+> page. Never share the token with anyone, and never paste it into chats or issues.
+
+1. Open <https://github.com/settings/personal-access-tokens/new>
+   (GitHub → profile picture → **Settings** → **Developer settings** → **Personal access tokens** →
    **Fine-grained tokens** → **Generate new token**).
 2. **Token name:** `LeetCode Sync`.
-3. **Expiration:** 90 dias ou menos (quando expirar, gere outro e cole na extensão).
-4. **Resource owner:** a sua conta pessoal (não escolha uma organização).
-5. **Repository access:** **Only select repositories** → selecione **apenas** `leetcode-solutions`.
-   Não use *All repositories*.
+3. **Expiration:** 90 days or less (when it expires, generate a new one and paste it into the extension).
+4. **Resource owner:** your personal account (do not choose an organization).
+5. **Repository access:** **Only select repositories** → select **only** `leetcode-solutions`.
+   Do not use *All repositories*.
 6. **Permissions → Repository permissions:**
-   | Permissão | Nível |
-   |-----------|-------|
+   | Permission | Level |
+   |------------|-------|
    | **Contents** | **Read and write** |
-   | **Metadata** | **Read-only** (o GitHub adiciona automaticamente) |
+   | **Metadata** | **Read-only** (GitHub adds it automatically) |
 
-   Todas as outras ficam em **No access**. Não adicione nenhuma permissão de conta (*Account permissions*).
-7. Clique em **Generate token** e copie o valor (começa com `github_pat_`). Ele só aparece uma vez.
+   Leave everything else at **No access**. Do not add any *Account permissions*.
+7. Click **Generate token** and copy the value (it starts with `github_pat_`). It is shown only once.
 
-A extensão **recusa tokens clássicos** (`ghp_…`), porque eles dão acesso a todos os seus repositórios.
+The extension **rejects classic tokens** (`ghp_…`), because they grant access to all of your repositories.
 
-## 4. Configurar a extensão
+## 4. Configure the extension
 
-1. Clique no ícone da extensão → **Configurar GitHub** (ou clique com o botão direito no ícone → **Opções**).
-2. Preencha:
-   | Campo | Exemplo | Padrão |
-   |-------|---------|--------|
-   | Usuário do GitHub | `seu-usuario` | — |
-   | Nome do repositório | `leetcode-solutions` | — |
-   | Branch de destino | `main` | `main` |
-   | Diretório raiz (opcional) | vazio ou `leetcode-solutions` | vazio (raiz do repo) |
-   | Novo token | `github_pat_…` | — |
-   | Sincronização automática | ligada | ligada |
-   | Sobrescrever arquivos existentes | ligada | ligada |
-   | Criar README.md nas pastas | ligada | ligada |
-   | Linguagem padrão | Python | Python |
-   | Pastas por linguagem | ex.: `C++` → `cpp` | nome da linguagem |
-3. Clique em **Salvar**. A extensão testa a conexão automaticamente e mostra:
-   - ✓ `Conectado a usuario/leetcode-solutions (branch main)`, ou
-   - o erro exato (token inválido, repositório não encontrado, branch inexistente…).
-4. O campo do token é limpo depois de salvo e o token **nunca é mostrado de novo**. Para trocar,
-   cole um novo e salve.
+1. Click the extension icon → **Configurar GitHub** (*Configure GitHub*), or right-click the icon → **Options**.
+2. Fill in:
+   | Field (in the extension) | Meaning | Example | Default |
+   |--------------------------|---------|---------|---------|
+   | Usuário do GitHub | GitHub username | `your-username` | — |
+   | Nome do repositório | Repository name | `leetcode-solutions` | — |
+   | Branch de destino | Target branch | `main` | `main` |
+   | Diretório raiz (opcional) | Root directory (optional) | empty or `leetcode-solutions` | empty (repo root) |
+   | Novo token | New token | `github_pat_…` | — |
+   | Sincronização automática | Automatic sync | on | on |
+   | Sobrescrever arquivos existentes | Overwrite existing files | on | on |
+   | Criar README.md nas pastas | Create README.md in folders | on | on |
+   | Linguagem padrão | Default language | Python | Python |
+   | Pastas por linguagem | Folder per language | e.g. `C++` → `cpp` | language name |
+3. Click **Salvar** (*Save*). The extension tests the connection automatically and shows either:
+   - ✓ `Conectado a user/leetcode-solutions (branch main)` (*Connected to…*), or
+   - the exact error (invalid token, repository not found, branch doesn't exist…).
+4. The token field is cleared after saving and the token is **never shown again**. To change it,
+   paste a new one and save.
 
-### Estrutura gerada no repositório
+### Generated repository layout
 
 ```
 leetcode-solutions/
@@ -111,222 +121,225 @@ leetcode-solutions/
 └── SQL/
 ```
 
-- Nome do arquivo: `NNNN-slug.ext` (número do LeetCode com zeros à esquerda + slug normalizado).
-- O arquivo contém **exatamente** o código aceito, sem cabeçalhos adicionados. Os metadados
-  (título, runtime, memória e links do problema e da submissão) vão na **mensagem do commit**.
-- Os `README.md` são criados uma única vez, só se ainda não existirem.
+- File name: `NNNN-slug.ext` (LeetCode problem number padded with zeros + normalized slug).
+- The file contains **exactly** the accepted code, with no added headers. Metadata
+  (title, runtime, memory, and links to the problem and the submission) goes in the **commit message**.
+- The `README.md` files are created only once, and only if they don't exist yet.
 
-## 5. Uso no dia a dia
+## 5. Day-to-day use
 
-1. Abra um problema em `https://leetcode.com/problems/...` (logado na sua conta).
-2. Escreva a solução normalmente no editor do LeetCode.
-3. Clique em **Submit**.
-4. Quando o resultado for **Accepted**, aparece um aviso no canto da página:
-   *Accepted detectado → Sincronizando… → Sincronizado com sucesso* (com link para o arquivo).
-5. Se o resultado for Wrong Answer, TLE, Runtime Error etc., aparece *Solução não aceita* e **nada é enviado**.
+1. Open a problem at `https://leetcode.com/problems/...` (logged in to your account).
+2. Write your solution in the LeetCode editor as usual.
+3. Click **Submit**.
+4. When the result is **Accepted**, a notice appears in the corner of the page:
+   *Accepted detectado → Sincronizando… → Sincronizado com sucesso*
+   (*Accepted detected → Syncing… → Synced successfully*), with a link to the file.
+5. If the result is Wrong Answer, TLE, Runtime Error, etc., you'll see *Solução não aceita*
+   (*Solution not accepted*) and **nothing is sent**.
 
-O ícone da extensão também mostra o estado: `…` sincronizando, `✓` sucesso, `!` aviso, `✕` erro.
+The extension icon also shows the status: `…` syncing, `✓` success, `!` warning, `✕` error.
 
 ### Popup
 
-| Item | O que mostra |
-|------|--------------|
-| Status da conexão | Conectado / Sem token / Repositório não configurado / Erro de acesso |
-| Repositório e branch | `usuario/repo` (link) e a branch |
-| Linguagem atual | Linguagem do editor na aba atual (ou a padrão) |
-| Sincronização automática | Interruptor liga/desliga |
-| Resultado da última operação | Sincronizando, sucesso, erro de autenticação, erro de conexão, não aceita, código não encontrado, repositório não configurado… |
-| Último exercício sincronizado | Número, título, caminho e link no GitHub |
-| **Sincronizar agora** | Envia a sua submissão **Accepted mais recente** do problema aberto (plano B manual) |
-| **Testar conexão** | Verifica token, repositório e branch |
-| **Configurar GitHub** | Abre as configurações |
-| **Desconectar** | Apaga o token deste navegador |
+| Item | What it shows |
+|------|---------------|
+| Connection status | Connected / No token / Repository not configured / Access error |
+| Repository and branch | `user/repo` (link) and the branch |
+| Current language | The editor language in the current tab (or the default) |
+| Automatic sync | On/off toggle |
+| Last operation result | Syncing, success, authentication error, connection error, not accepted, code not found, repository not configured… |
+| Last synced problem | Number, title, path, and GitHub link |
+| **Sincronizar agora** (*Sync now*) | Sends your **most recent Accepted** submission for the open problem (manual fallback) |
+| **Testar conexão** (*Test connection*) | Checks token, repository, and branch |
+| **Configurar GitHub** (*Configure GitHub*) | Opens the settings page |
+| **Desconectar** (*Disconnect*) | Deletes the token from this browser |
 
-## 6. Atualizar a extensão
+## 6. Updating the extension
 
-1. Substitua o conteúdo da pasta da extensão pelos arquivos da nova versão
-   (mantenha a **mesma pasta**, assim as configurações e o token são preservados).
-2. Em `chrome://extensions`, clique no ícone **↻ (Recarregar)** do card do LeetCode Sync.
-3. **Recarregue as abas do LeetCode** que estavam abertas (F5), para que os novos content scripts sejam carregados.
+1. Replace the contents of the extension folder with the new version's files
+   (keep the **same folder**, so your settings and token are preserved).
+2. In `chrome://extensions`, click the **↻ (Reload)** icon on the LeetCode Sync card.
+3. **Reload any open LeetCode tabs** (F5) so the new content scripts are loaded.
 
-Se você remover a extensão e carregá-la de novo, o Chrome apaga os dados dela: será preciso configurar o token outra vez.
-
----
-
-## 7. Segurança
-
-### O que a extensão pede ao Chrome
-
-| Permissão | Para quê |
-|-----------|----------|
-| `storage` | Guardar configurações, token, fila e histórico localmente |
-| `alarms` | Agendar novas tentativas após falhas temporárias |
-| `host_permissions: https://api.github.com/*` | Chamar a GitHub REST API |
-| content scripts em `https://leetcode.com/*` | Detectar submissões no LeetCode |
-
-- **Não** usa `<all_urls>`, `tabs`, `cookies`, `webRequest`, `scripting`, `notifications` nem permissões opcionais.
-- O acesso ao `leetcode.com` vem só dos content scripts declarados; por isso `https://leetcode.com/*`
-  **não** precisa estar em `host_permissions` (seria uma permissão a mais sem necessidade).
-- Uma CSP restringe as páginas da extensão a `connect-src https://api.github.com`: mesmo um bug
-  não consegue enviar dados para outro host.
-- Sem bibliotecas de terceiros, sem código remoto, sem `eval`/`innerHTML`.
-
-### O token
-
-- Fine-grained, restrito a **um** repositório, com **Contents: Read and write** + **Metadata: Read-only**.
-- Salvo **apenas** em `chrome.storage.local`, no seu computador.
-- Enviado **apenas** para `https://api.github.com`, no cabeçalho `Authorization`.
-- Nunca é exibido na interface, nunca vai para logs nem mensagens de erro (os logs passam por um filtro que
-  remove qualquer coisa parecida com um token).
-- Nunca é lido pelos content scripts nem fica acessível às páginas do LeetCode. A extensão também
-  tenta restringir o storage a contextos confiáveis (`setAccessLevel`) quando o Chrome permite.
-- **Desconectar** apaga o token; **Apagar todos os dados** apaga tudo (token, configurações, fila e histórico).
-
-> ⚠️ **Limitações importantes (leia):**
-> `chrome.storage.local` **não é criptografado**. Ele é isolado dos sites, mas fica no seu perfil do
-> Chrome, em disco. Quem tiver acesso ao seu usuário do computador, ao perfil do Chrome, a um malware
-> na máquina ou a código com privilégios no navegador pode conseguir ler o token. Nenhuma extensão
-> consegue garantir proteção absoluta nesses cenários.
-> Por isso: use um token restrito a **um** repositório, com **validade curta**, e se suspeitar de algo
-> **revogue-o** em <https://github.com/settings/tokens?type=beta>.
-
-### O código enviado
-
-- Só é enviado o que o **próprio LeetCode** registra como Accepted (`statusCode 10`).
-- O código vem da submissão registrada no LeetCode, não do editor (que pode ter sido alterado depois).
-- Mensagens forjadas na página não conseguem fazer a extensão enviar código não aceito: tudo é
-  reconfirmado na API do LeetCode antes de ir para a fila.
+If you remove the extension and load it again, Chrome deletes its data: you'll need to set up the token again.
 
 ---
 
-## Como a captura funciona
+## 7. Security
 
-O editor do LeetCode é o **Monaco Editor** (confirmado na página: `window.monaco` com modelos de
-código). Ler o editor **não é confiável** para este objetivo: você pode editar o código depois do Submit,
-o LeetCode mantém vários modelos (um por linguagem) e a estrutura interna muda com frequência.
-Seletores CSS são ainda mais frágeis. Por isso a extensão usa três camadas, nenhuma baseada em CSS:
+### What the extension asks Chrome for
 
-1. **Interceptação da rede (page hook, MAIN world).** Um script injetado no contexto da página
-   (`world: "MAIN"`, `document_start`) envolve `fetch` e `XMLHttpRequest` e observa só duas URLs:
-   - `POST /problems/<slug>/submit/` → o corpo da requisição contém o **código exato submetido**
-     (`typed_code`), a linguagem e o slug; a resposta traz o `submission_id`.
-   - `GET /submissions/detail/<id>/check/` → o **veredito** (`status_code`/`status_msg`).
-   Funciona em navegação SPA, pois o hook vale para a página inteira e o slug vem da URL do submit,
-   não da barra de endereço. O botão *Run* (`interpret_solution`) é ignorado.
-2. **Confirmação na API do LeetCode (content script, mundo isolado).** Ao ver o Accepted, o content
-   script consulta a GraphQL do LeetCode com a sua própria sessão (`submissionDetails`), confirma
-   `statusCode = 10` e usa o **código armazenado pelo LeetCode** para aquela submissão. Depois busca
-   o número e o título do problema (`question(titleSlug)`).
-   - Se a GraphQL falhar, o plano B confirma o veredito no endpoint `/check/` e usa o corpo exato
-     capturado do submit. Sem confirmação, nada é enviado.
-   - Se o hook não perceber o resultado em 12 s (ex.: o site mudou a forma de consultar), o content
-     script consulta o `/check/` sozinho.
-3. **Sincronização manual.** O botão **Sincronizar agora** busca a submissão Accepted mais recente do
-   problema aberto (`questionSubmissionList`) e passa pela mesma confirmação.
+| Permission | Why |
+|------------|-----|
+| `storage` | Store settings, token, queue, and history locally |
+| `alarms` | Schedule retries after temporary failures |
+| `host_permissions: https://api.github.com/*` | Call the GitHub REST API |
+| content scripts on `https://leetcode.com/*` | Detect submissions on LeetCode |
 
-O Monaco só é consultado para mostrar a *linguagem atual* no popup, nunca para escolher o código.
+- It does **not** use `<all_urls>`, `tabs`, `cookies`, `webRequest`, `scripting`, `notifications`, or optional permissions.
+- Access to `leetcode.com` comes only from the declared content scripts, so `https://leetcode.com/*`
+  does **not** need to be in `host_permissions` (it would be an unnecessary extra permission).
+- A CSP restricts the extension pages to `connect-src https://api.github.com`: even a bug
+  can't send data to any other host.
+- No third-party libraries, no remote code, no `eval`/`innerHTML`.
 
-## Confiabilidade
+### The token
 
-- **Identificação única:** cada submissão é identificada pelo `submission_id` do LeetCode.
-- **Duplicidade:** submissões já sincronizadas são ignoradas; antes de cada `PUT` a extensão compara o
-  SHA do blob Git do arquivo remoto com o do código, então um código idêntico **não gera commit**.
-- **Fila persistente** em `chrome.storage.local`: nenhum evento se perde se o service worker for encerrado.
-- **Reinício do Chrome no meio do envio:** jobs em andamento voltam para a fila ao iniciar; graças à
-  comparação de SHA, se o envio já tinha acontecido o job termina como “já atualizado”, sem commit duplicado.
-- **Retentativas** com backoff exponencial (30 s, 1 min, 2 min… até 30 min; máx. 6 tentativas) para
-  falhas de rede, timeouts e erros 5xx.
-- **Rate limit:** respeita `Retry-After` e `X-RateLimit-Reset`.
-- **Branch:** verificada antes de cada envio; repositório vazio é tratado.
-- **Conflitos:** se o arquivo mudou entre a leitura e a escrita (409/422), relê o SHA e tenta de novo.
-- **Erros de configuração** (token, permissão, repositório, branch): o job fica **guardado** na fila e é
-  reenviado automaticamente quando você corrige as configurações (ou pelo botão *Tentar de novo*).
+- Fine-grained, scoped to **one** repository, with **Contents: Read and write** + **Metadata: Read-only**.
+- Stored **only** in `chrome.storage.local`, on your computer.
+- Sent **only** to `https://api.github.com`, in the `Authorization` header.
+- Never displayed in the UI, never written to logs or error messages (logs go through a filter that
+  strips anything that looks like a token).
+- Never read by the content scripts and never accessible to LeetCode pages. The extension also
+  tries to restrict storage to trusted contexts (`setAccessLevel`) when Chrome allows it.
+- **Desconectar** (*Disconnect*) deletes the token; **Apagar todos os dados** (*Delete all data*)
+  deletes everything (token, settings, queue, and history).
 
-## Estrutura do projeto
+> ⚠️ **Important limitations (please read):**
+> `chrome.storage.local` is **not encrypted**. It is isolated from websites, but it lives in your
+> Chrome profile, on disk. Anyone with access to your computer account, your Chrome profile, malware
+> on the machine, or privileged code in the browser may be able to read the token. No extension
+> can guarantee absolute protection in those scenarios.
+> So: use a token scoped to **one** repository, with a **short expiration**, and if you suspect
+> anything, **revoke it** at <https://github.com/settings/tokens?type=beta>.
+
+### The code that gets sent
+
+- Only what **LeetCode itself** records as Accepted (`statusCode 10`) is sent.
+- The code comes from the submission stored by LeetCode, not from the editor (which may have changed since).
+- Forged messages on the page can't make the extension send non-accepted code: everything is
+  re-confirmed against the LeetCode API before it enters the queue.
+
+---
+
+## How capture works
+
+The LeetCode editor is the **Monaco Editor** (confirmed on the page: `window.monaco` with code
+models). Reading the editor is **not reliable** for this purpose: you can edit the code after Submit,
+LeetCode keeps several models (one per language), and its internals change often.
+CSS selectors are even more fragile. So the extension uses three layers, none of them based on CSS:
+
+1. **Network interception (page hook, MAIN world).** A script injected into the page context
+   (`world: "MAIN"`, `document_start`) wraps `fetch` and `XMLHttpRequest` and watches only two URLs:
+   - `POST /problems/<slug>/submit/` → the request body contains the **exact submitted code**
+     (`typed_code`), the language, and the slug; the response carries the `submission_id`.
+   - `GET /submissions/detail/<id>/check/` → the **verdict** (`status_code`/`status_msg`).
+   This works with SPA navigation, because the hook covers the whole page and the slug comes from the
+   submit URL, not from the address bar. The *Run* button (`interpret_solution`) is ignored.
+2. **Confirmation via the LeetCode API (content script, isolated world).** When it sees Accepted, the
+   content script queries LeetCode's GraphQL API using your own session (`submissionDetails`), confirms
+   `statusCode = 10`, and uses the **code stored by LeetCode** for that submission. It then fetches
+   the problem number and title (`question(titleSlug)`).
+   - If GraphQL fails, the fallback confirms the verdict on the `/check/` endpoint and uses the exact
+     body captured from the submit request. Without confirmation, nothing is sent.
+   - If the hook doesn't see the result within 12 s (e.g. the site changed how it polls), the content
+     script queries `/check/` on its own.
+3. **Manual sync.** The **Sincronizar agora** (*Sync now*) button fetches the most recent Accepted
+   submission for the open problem (`questionSubmissionList`) and goes through the same confirmation.
+
+Monaco is only queried to show the *current language* in the popup, never to choose the code.
+
+## Reliability
+
+- **Unique identification:** each submission is identified by LeetCode's `submission_id`.
+- **Duplicates:** submissions that were already synced are ignored; before each `PUT` the extension compares
+  the Git blob SHA of the remote file with that of the code, so identical code **does not create a commit**.
+- **Persistent queue** in `chrome.storage.local`: no event is lost if the service worker is terminated.
+- **Chrome restarting mid-sync:** in-progress jobs go back to the queue on startup; thanks to the
+  SHA comparison, if the upload had already happened the job finishes as "already up to date", with no duplicate commit.
+- **Retries** with exponential backoff (30 s, 1 min, 2 min… up to 30 min; max. 6 attempts) for
+  network failures, timeouts, and 5xx errors.
+- **Rate limits:** honors `Retry-After` and `X-RateLimit-Reset`.
+- **Branch:** checked before every upload; empty repositories are handled.
+- **Conflicts:** if the file changed between read and write (409/422), it re-reads the SHA and tries again.
+- **Configuration errors** (token, permission, repository, branch): the job stays **saved** in the queue and is
+  resent automatically once you fix the settings (or via the *Tentar de novo* / *Try again* button).
+
+## Project structure
 
 ```
 leetcode-sync/
 ├── manifest.json                 Manifest V3
-├── icons/                        Ícones (gerados por scripts/make-icons.mjs)
+├── icons/                        Icons (generated by scripts/make-icons.mjs)
 ├── src/
-│   ├── background/               Service worker: GitHub + fila (não conhece o LeetCode)
-│   │   ├── service-worker.js     Mensagens, alarmes, badge, teste de conexão
-│   │   ├── sync-queue.js         Fila persistente, retentativas, deduplicação, recuperação
-│   │   ├── sync-service.js       Envio de uma solução (branch, sha, create/update, READMEs)
-│   │   └── github-api.js         Cliente mínimo da GitHub REST API
-│   ├── content/                  LeetCode (não conhece o GitHub nem o token)
-│   │   ├── page-hook.js          MAIN world: intercepta submit/check
-│   │   ├── leetcode-client.js    GraphQL/REST do LeetCode + verificação do Accepted
-│   │   ├── content.js            Orquestra a detecção e fala com o service worker
-│   │   └── toast.js              Aviso na página (Shadow DOM)
+│   ├── background/               Service worker: GitHub + queue (knows nothing about LeetCode)
+│   │   ├── service-worker.js     Messages, alarms, badge, connection test
+│   │   ├── sync-queue.js         Persistent queue, retries, deduplication, recovery
+│   │   ├── sync-service.js       Uploads one solution (branch, sha, create/update, READMEs)
+│   │   └── github-api.js         Minimal GitHub REST API client
+│   ├── content/                  LeetCode (knows nothing about GitHub or the token)
+│   │   ├── page-hook.js          MAIN world: intercepts submit/check
+│   │   ├── leetcode-client.js    LeetCode GraphQL/REST + Accepted verification
+│   │   ├── content.js            Orchestrates detection and talks to the service worker
+│   │   └── toast.js              On-page notice (Shadow DOM)
 │   ├── popup/                    Popup
-│   ├── options/                  Página de configurações
-│   ├── shared/                   Constantes, caminhos, linguagens, storage, validação, logger
-│   └── ui/theme.css              Tema escuro compartilhado
-├── tests/                        Testes automatizados (node:test)
-└── scripts/                      Validação, ícones e empacotamento
+│   ├── options/                  Settings page
+│   ├── shared/                   Constants, paths, languages, storage, validation, logger
+│   └── ui/theme.css              Shared dark theme
+├── tests/                        Automated tests (node:test)
+└── scripts/                      Validation, icons, and packaging
 ```
 
-## Testes
+## Tests
 
-Requer Node.js 20+ (apenas para rodar os testes; a extensão não precisa de Node).
+Requires Node.js 20+ (only to run the tests; the extension itself doesn't need Node).
 
 ```powershell
-npm test            # testes offline (GitHub e LeetCode simulados)
-npm run test:live   # 2 testes contra o api.github.com real (token falso, sem credenciais)
-npm run validate    # verifica manifest, permissões, sintaxe e procura segredos no código
-npm run package     # valida e gera dist/leetcode-sync.zip
+npm test            # offline tests (simulated GitHub and LeetCode)
+npm run test:live   # 2 tests against the real api.github.com (fake token, no credentials)
+npm run validate    # checks manifest, permissions, syntax, and scans the code for secrets
+npm run package     # validates and builds dist/leetcode-sync.zip
 ```
 
-### O que foi testado automaticamente
+### What was tested automatically
 
-| # | Cenário | Como foi testado | Resultado |
-|---|---------|------------------|-----------|
-| 1 | Accepted em Python | Simulado: hook + content script + GitHub falso | Passou |
-| 2 | Accepted em JavaScript (via XHR, com Unicode) | Simulado | Passou |
-| 3 | Wrong Answer | Simulado: nada é enfileirado; o service worker também recusa | Passou |
-| 4 | Submissão repetida | Simulado: mesmo id ignorado; mesmo código sem commit; chegadas simultâneas | Passou |
-| 5 | Arquivo já existente | Simulado: atualiza com sha; sem sobrescrita não altera; conflito 409 | Passou |
-| 6 | Token inválido | **Real** contra api.github.com (token falso → 401) + simulado | Passou |
-| 7 | Repositório inexistente | Simulado (404) + branch inexistente + repositório vazio | Passou |
-| 8 | Falha de conexão | **Real** (conexão recusada) + simulado (retentativa, timeout, rate limit) | Passou |
-| 9 | Navegação SPA entre problemas | Simulado: duas submissões em problemas diferentes no mesmo contexto | Passou |
-| 10 | Reinício durante a sincronização | Simulado: job “processing” retomado; sem commit duplicado | Passou |
+| # | Scenario | How it was tested | Result |
+|---|----------|-------------------|--------|
+| 1 | Accepted in Python | Simulated: hook + content script + fake GitHub | Passed |
+| 2 | Accepted in JavaScript (via XHR, with Unicode) | Simulated | Passed |
+| 3 | Wrong Answer | Simulated: nothing is queued; the service worker also rejects it | Passed |
+| 4 | Repeated submission | Simulated: same id ignored; same code with no commit; simultaneous arrivals | Passed |
+| 5 | File already exists | Simulated: updates with sha; doesn't change it when overwrite is off; 409 conflict | Passed |
+| 6 | Invalid token | **Real** against api.github.com (fake token → 401) + simulated | Passed |
+| 7 | Repository doesn't exist | Simulated (404) + missing branch + empty repository | Passed |
+| 8 | Connection failure | **Real** (connection refused) + simulated (retry, timeout, rate limit) | Passed |
+| 9 | SPA navigation between problems | Simulated: two submissions on different problems in the same context | Passed |
+| 10 | Restart during sync | Simulated: "processing" job resumed; no duplicate commit | Passed |
 
-### O que precisa de validação manual (não foi possível testar aqui)
+### What needs manual validation
 
-Os testes acima **simulam** o LeetCode e o GitHub. Eles não substituem um teste real. Valide uma vez, depois de instalar:
+The tests above **simulate** LeetCode and GitHub. They don't replace a real test. Validate once, after installing:
 
-1. Configure o token e clique em **Testar conexão** → deve aparecer *Conectado*.
-2. Submeta uma solução **Python** correta → o arquivo deve aparecer em `Python/NNNN-slug.py`.
-3. Submeta uma solução **JavaScript** correta → `JavaScript/NNNN-slug.js`.
-4. Submeta uma solução **errada** → aviso *Solução não aceita*, nenhum commit.
-5. Submeta de novo o **mesmo código** → *Já estava atualizado*, nenhum commit novo.
-6. Navegue para outro problema pelos links do LeetCode (sem F5) e submeta → arquivo correto.
-7. Teste **Sincronizar agora** no popup.
-8. Feche o Chrome logo após um Accepted e reabra → a sincronização termina sozinha.
+1. Set up the token and click **Testar conexão** (*Test connection*) → you should see *Conectado* (*Connected*).
+2. Submit a correct **Python** solution → the file should appear at `Python/NNNN-slug.py`.
+3. Submit a correct **JavaScript** solution → `JavaScript/NNNN-slug.js`.
+4. Submit a **wrong** solution → *Solução não aceita* (*Solution not accepted*) notice, no commit.
+5. Submit the **same code** again → *Já estava atualizado* (*Already up to date*), no new commit.
+6. Navigate to another problem through LeetCode's links (no F5) and submit → correct file.
+7. Try **Sincronizar agora** (*Sync now*) in the popup.
+8. Close Chrome right after an Accepted and reopen it → the sync finishes on its own.
 
-Pontos que só um teste real confirma: os nomes exatos dos campos da GraphQL do LeetCode
-(`submissionDetails`, `question`, `questionSubmissionList`) e o formato atual das URLs de submit/check.
-Eles foram escritos com base no funcionamento conhecido do site; se o LeetCode mudar algo, o aviso
-*Código não encontrado* aparece e **nada é enviado** (falha segura). Nesse caso, abra o console do
-service worker em `chrome://extensions` → *Inspecionar visualizações: service worker*.
+Things only a real test can confirm: the exact field names in LeetCode's GraphQL API
+(`submissionDetails`, `question`, `questionSubmissionList`) and the current format of the submit/check URLs.
+They were written based on how the site is known to work; if LeetCode changes something, the
+*Código não encontrado* (*Code not found*) notice appears and **nothing is sent** (fail-safe). In that case,
+open the service worker console in `chrome://extensions` → *Inspect views: service worker*.
 
-## Solução de problemas
+## Troubleshooting
 
-| Mensagem | Causa provável | O que fazer |
-|----------|----------------|-------------|
-| Repositório não configurado | Usuário/repo ou token ausentes | Abra *Configurar GitHub* |
-| Erro de autenticação | Token inválido, expirado ou revogado | Gere um novo token e salve |
-| Token sem permissão de escrita | Falta *Contents: Read and write* | Edite o token no GitHub |
-| Repositório não encontrado | Nome errado ou repo fora do escopo do token | Confira o nome e o *Repository access* do token |
-| Branch de destino não encontrada | A branch não existe | Crie a branch ou mude para a padrão (ex.: `main`) |
-| Erro de conexão | Sem internet / GitHub fora do ar | Nada: a extensão tenta de novo sozinha |
-| Limite de requisições | Rate limit da API | Nada: espera o reset e continua |
-| Código não encontrado | O LeetCode mudou a API ou você não está logado | Recarregue a página; use *Sincronizar agora* |
-| Solução não aceita | O resultado não foi Accepted | Nada foi enviado |
-| Nada acontece após o Submit | Página aberta antes de instalar/atualizar a extensão | Recarregue a aba do LeetCode |
+| Message | Likely cause | What to do |
+|---------|--------------|------------|
+| Repositório não configurado (*Repository not configured*) | Missing user/repo or token | Open *Configurar GitHub* (*Configure GitHub*) |
+| Erro de autenticação (*Authentication error*) | Invalid, expired, or revoked token | Generate a new token and save it |
+| Token sem permissão de escrita (*Token lacks write permission*) | Missing *Contents: Read and write* | Edit the token on GitHub |
+| Repositório não encontrado (*Repository not found*) | Wrong name, or repo outside the token's scope | Check the name and the token's *Repository access* |
+| Branch de destino não encontrada (*Target branch not found*) | The branch doesn't exist | Create the branch or switch to the default one (e.g. `main`) |
+| Erro de conexão (*Connection error*) | No internet / GitHub is down | Nothing: the extension retries on its own |
+| Limite de requisições (*Rate limit*) | API rate limit | Nothing: it waits for the reset and continues |
+| Código não encontrado (*Code not found*) | LeetCode changed its API, or you're not logged in | Reload the page; use *Sincronizar agora* (*Sync now*) |
+| Solução não aceita (*Solution not accepted*) | The result wasn't Accepted | Nothing was sent |
+| Nothing happens after Submit | Page was opened before installing/updating the extension | Reload the LeetCode tab |
 
-Limitações conhecidas: suporta apenas `leetcode.com` (não `leetcode.cn`) e problemas em
-`/problems/<slug>/` (submissões feitas dentro de páginas de *contest* não são capturadas
-automaticamente; use *Sincronizar agora* na página do problema).
+Known limitations: only `leetcode.com` is supported (not `leetcode.cn`), and only problems at
+`/problems/<slug>/` (submissions made inside *contest* pages aren't captured automatically;
+use *Sincronizar agora* / *Sync now* on the problem page).
